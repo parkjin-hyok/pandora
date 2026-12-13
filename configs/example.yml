@@ -1,4 +1,4 @@
-engagement: "pandora-mvp-assessment"
+engagement: "pandora-phase2-assessment"
 
 scope:
   allowed_targets:
@@ -10,6 +10,9 @@ scope:
   allowed_agents:
     - "recon"
     - "web"
+    - "downloader"
+    - "ad"
+    - "cloud"
     - "reporting"
   forbidden_actions:
     - "exploit"
@@ -19,3 +22,22 @@ runtime:
   workspace: "workspace"
   log_dir: "logs"
   verbose: true
+  state_backend: "sqlite"
+  sqlite_path: "workspace/pandora.db"
+
+downloads:
+  enabled: true
+  destination: "downloads"
+  urls:
+    - "https://example.com/"
+
+ad:
+  domains:
+    - "example.local"
+
+cloud:
+  providers:
+    - "aws"
+    - "azure"
+
+plugins: []
