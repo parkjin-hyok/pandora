@@ -2,93 +2,113 @@ PANDORA
 
 Modular Multi-Agent Security Assessment & Orchestration Framework
 
-Pandora is a modular security assessment framework built to coordinate specialized agents through a centralized orchestration, policy enforcement, execution, and intelligence layer.
-
 ⸻
+
+System Architecture
+
+Pandora uses a central orchestrator to coordinate policy-controlled agents and shared execution services. The architecture below reflects the implemented framework boundaries; it does not imply that planned integrations are already available.
+
+flowchart TB
+    CFG["Configuration & Scope<br/>YAML · targets · permitted agents"]
+    POL["Policy Enforcement<br/>scope · allowlists · forbidden actions"]
+    ORCH["Central Orchestrator<br/>initialization · registration · task coordination"]
+    subgraph AGENTS["Specialized Agents"]
+      RECON["Reconnaissance"]
+      WEB["Web Assessment"]
+      DOWN["Downloader"]
+      CONTEXT["AD / Cloud Context"]
+    end
+    subgraph INFRA["Execution Infrastructure"]
+      QUEUE["In-memory Task Queue"]
+      PLUG["Plugin Loader"]
+      WORK["Workspace & Downloads"]
+    end
+    subgraph DATA["State & Evidence"]
+      SQLITE["SQLite Local Persistence"]
+      FIND["Findings & Evidence"]
+      AUDIT["Operational Records"]
+    end
+    REPORT["Reporting<br/>JSON · Markdown · HTML"]
+    CFG --> POL --> ORCH
+    ORCH --> AGENTS
+    ORCH --> INFRA
+    AGENTS --> DATA
+    INFRA --> DATA
+    DATA --> REPORT
 
 01. Overview
 
-Pandora is designed to transform security assessment from a collection of independent scripts into a coordinated operational framework.
+Pandora is a modular security assessment framework designed to coordinate specialized agents through centralized orchestration, policy enforcement, execution infrastructure, and assessment intelligence.
 
-At its core is a central orchestrator responsible for initializing shared services, coordinating specialized agents, enforcing assessment policy, managing execution infrastructure, maintaining persistent state, and consolidating results.
+The framework is organized around four engineering domains:
 
-The framework brings together four primary engineering domains:
-
-* Agent Orchestration — Coordination of specialized assessment components through a common execution lifecycle.
-* Policy & Authorization — Scope validation, permitted-agent controls, and restrictions on prohibited operations.
-* Execution Infrastructure — Task coordination, workspace management, artifact handling, plugins, and persistence.
-* Assessment Intelligence — Structured findings, operational records, and multi-format reporting.
+* Agent orchestration — coordinates specialized assessment components through a shared execution lifecycle.
+* Policy and authorization — applies target scope, permitted-agent controls, and restrictions on prohibited operations.
+* Execution infrastructure — provides task coordination, workspace management, artifact handling, plugin loading, and local persistence.
+* Assessment intelligence — structures operational records and consolidates results into reports.
 
 Pandora is intended for authorized penetration testing, internal security validation, controlled red-team exercises, infrastructure assessment, and security research.
 
-It is not intended to operate as an unrestricted autonomous exploitation platform.
+It is not an unrestricted autonomous exploitation platform.
 
 02. Engineering Objectives
 
-Pandora is developed around the following architectural requirements:
-
-Objective	Engineering Requirement
-Modularity	Independent and maintainable components
-Scope Integrity	Explicit assessment boundaries
-Policy Enforcement	Authorization before protected operations
+Objective	Engineering requirement
+Modularity	Independent, maintainable components
+Scope integrity	Explicit assessment boundaries
+Policy enforcement	Authorization before protected operations
 Observability	Inspectable execution and decisions
 Reproducibility	Persistent assessment state
-Extensibility	Integration without rewriting core orchestration
-Separation of Concerns	Independent policy, execution, and reporting layers
-Controlled Autonomy	Automation subordinate to authorization
-Operational Clarity	Distinguishable success, failure, and policy denial
+Extensibility	Integrations without rewriting core orchestration
+Separation of concerns	Independent policy, execution, and reporting layers
+Controlled autonomy	Automation remains subordinate to authorization
+Operational clarity	Distinguishable success, failure, and policy denial
 
-These objectives guide implementation decisions and prevent the framework from becoming a tightly coupled collection of tool wrappers.
+These objectives prevent Pandora from becoming a tightly coupled collection of tool wrappers.
 
-03. System Architecture
+03. Architectural Components
 
-Pandora follows a layered architecture built around a central orchestration service.
+Configuration
 
-The configuration layer defines the assessment environment. The policy layer evaluates operational permissions. The orchestrator coordinates agents and shared services. The execution infrastructure manages tasks, plugins, workspaces, and persistent state. The reporting layer consolidates results into usable outputs.
-
-Architectural Components
-
-Configuration Layer
-
-Responsible for loading structured YAML configuration and exposing normalized runtime parameters.
+Loads structured YAML configuration and exposes normalized runtime parameters.
 
 Configuration concerns include assessment targets, permitted agents, prohibited actions, workspace settings, downloads, persistence, infrastructure context, and plugin declarations.
 
-Policy Enforcement Layer
+Policy Enforcement
 
 Provides the framework’s authorization boundary.
 
 Policy evaluation includes agent allowlists, forbidden actions, target matching, network scope, and approval requirements where implemented.
 
-Orchestration Layer
+Orchestration
 
 Coordinates initialization, agent registration, task execution, state updates, and reporting.
 
-It provides a common execution lifecycle without requiring individual agents to implement independent orchestration systems.
+It provides a common execution lifecycle without requiring each agent to implement an independent orchestration system.
 
-Agent Layer
+Agents
 
-Contains specialized components responsible for defined assessment functions.
+Specialized components perform defined assessment functions and return structured results through shared framework interfaces.
 
 Execution Infrastructure
 
 Provides task coordination, plugin loading, workspace management, artifact handling, and state persistence.
 
-Reporting Layer
+Reporting
 
 Consolidates assessment information into JSON, Markdown, and HTML output.
 
-04. Current Agent Architecture
+04. Agent Architecture
 
-Agent	Responsibility
-Reconnaissance	Configured reconnaissance operations
-Web Assessment	Configured web assessment operations
-Downloader	Retrieval of configured remote resources
-Active Directory Context	Directory-environment context processing
-Cloud Context	Cloud-environment context processing
-Reporting	Consolidation and rendering of assessment results
+Agent / component	Responsibility	Implementation boundary
+Reconnaissance	Configured reconnaissance operations	Uses the framework’s configured assessment scope
+Web Assessment	Configured web assessment operations	Does not imply a full crawler or endpoint-discovery engine
+Downloader	Retrieves configured remote resources	Stores downloaded artifacts in the managed workspace
+Active Directory Context	Processes directory-environment context	Context-oriented; not a complete native collection integration
+Cloud Context	Processes cloud-environment context	Context-oriented; not a complete AWS, Azure, or GCP collector
+Reporting	Consolidates and renders assessment results	JSON, Markdown, and HTML
 
-The Active Directory and Cloud agents currently provide context-oriented functionality. They should not be interpreted as complete native collection integrations.
+The Active Directory and Cloud agents currently provide context-oriented functionality. They must not be represented as complete native collection integrations.
 
 05. Execution Infrastructure
 
@@ -96,61 +116,49 @@ Task Queue
 
 Pandora includes an in-memory task queue that separates task submission from task consumption.
 
-It provides an execution coordination abstraction for future scheduling, concurrency management, and worker expansion.
+It provides an execution-coordination abstraction for future scheduling, concurrency management, and worker expansion.
 
-It is not currently a durable distributed job broker.
+It is not a durable distributed job broker.
 
 Plugin System
 
 The plugin loader provides an extension mechanism for integrating additional functionality without tightly coupling external integrations to the core orchestrator.
 
-Plugins remain subject to the framework’s operational constraints.
+Plugin loadability does not grant permission to perform an operation.
 
 Workspace Management
 
-The workspace provides a consistent location for locally managed assessment artifacts.
-
-Its primary areas include:
-
-* Downloads
-* Exports
-* Reports
+The workspace provides a consistent location for locally managed assessment artifacts, including downloads, exports, and reports.
 
 Workspace inspection functionality provides visibility into managed artifacts.
 
-Downloaded files must be treated as untrusted input and should not be executed automatically.
+Downloaded files are untrusted input and must not be executed automatically.
 
 State and Persistence
 
-Pandora includes a SQLite-backed state persistence implementation.
+Pandora includes a SQLite-backed state persistence implementation for local assessment information.
 
-The state layer provides local persistence for assessment information and supports a more consistent representation of execution data across framework components.
-
-SQLite provides local persistence, not distributed coordination.
+SQLite provides local persistence; it is not a distributed coordination system.
 
 06. Reporting and Output
-
-Pandora supports three reporting formats:
 
 Format	Purpose
 JSON	Machine-readable output and downstream processing
 Markdown	Technical documentation and review
 HTML	Browser-readable reporting
 
-The reporting subsystem is designed to remain independent of individual agent implementations.
+The reporting subsystem is independent of individual agent implementations, allowing output formats to evolve without requiring each agent to maintain separate reporting logic.
 
-This allows output formats to evolve without requiring every agent to maintain separate reporting logic.
+07. Capability Matrix
 
-07. Current Capability Matrix
-
-The following table distinguishes existing functionality from planned development.
+The following status reflects the documented implementation state of the project. Planned items are not presented as completed functionality.
 
 Capability	Status
 CLI entry point	Implemented
 YAML configuration	Implemented
 Target scope enforcement	Implemented
 Agent allowlist	Implemented
-Forbidden action policy	Implemented
+Forbidden-action policy	Implemented
 Central orchestration	Implemented
 Reconnaissance agent	Implemented
 Web assessment agent	Implemented
@@ -166,7 +174,7 @@ JSON reporting	Implemented
 Markdown reporting	Implemented
 HTML reporting	Implemented
 Nmap wrapper	Implemented
-Operator approval workflow	Phase 3 integration
+Operator approval workflow	Phase 3 integration; validate before treating as complete
 BloodHound integration	Planned
 NetExec integration	Planned
 Impacket integration	Planned
@@ -182,73 +190,78 @@ REST API	Planned
 
 A capability is not considered operational merely because a module or directory exists. Implementation, integration, authorization behavior, and appropriate testing determine its status.
 
-08. Repository Structure
+08. Repository Layout
 
-The project is organized around functional boundaries:
+The repository is organized around functional boundaries:
 
-* configs/ — Example configuration.
-* pandora/ — Core application package.
-* pandora/agents/ — Specialized agent implementations.
-* pandora/core/ — Shared infrastructure, including plugins, queue, and workspace.
-* pandora/reporting/ — Reporting renderers.
-* pandora/tools/ — External tool wrappers.
-* tests/ — Automated tests.
-* requirements.txt — Python dependencies.
-* README.md — Project documentation.
+Path	Purpose
+configs/	Example configuration
+pandora/	Core application package
+pandora/agents/	Specialized agent implementations
+pandora/core/	Shared infrastructure, including plugins, queue, and workspace
+pandora/reporting/	Reporting renderers
+pandora/tools/	External tool wrappers
+tests/	Automated tests
+requirements.txt	Python dependencies
+README.md	Project documentation
 
-The repository structure may evolve as new components are introduced.
+The repository layout may evolve as components are introduced.
 
 09. Requirements
 
-Runtime
-
 * Python 3.10 or later.
-* Supported operating system.
+* A supported operating system.
 * Network connectivity for operations requiring remote resources.
 * Appropriate permissions for external assessment tools.
 
-Dependencies
+The documented Python dependency set includes PyYAML, Rich, and Pytest.
 
-The current Python dependency set includes:
-
-* PyYAML
-* Rich
-* Pytest
-
-Nmap is an external system dependency for workflows using the Nmap wrapper. It must be installed independently and available on the system path.
+Nmap is an external system dependency for workflows using the Nmap wrapper. Install it independently and ensure it is available on the system path.
 
 10. Installation
 
-Clone the repository from GitHub and enter the project directory.
+Clone the repository and enter the project directory:
 
-Create a Python virtual environment using py -3 -m venv .venv on Windows or python3 -m venv .venv on Linux and macOS.
+git clone https://github.com/parkjin-hyok/pandora.git
+cd pandora
 
-Activate the environment, install dependencies using python -m pip install -r requirements.txt, and verify the CLI with python -m pandora --help.
+Create and activate a virtual environment.
 
-Run the automated test suite using python -m pytest -q.
+Windows PowerShell:
+
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+Linux / macOS:
+
+python3 -m venv .venv
+source .venv/bin/activate
+
+Install the project dependencies and inspect the CLI:
+
+python -m pip install -r requirements.txt
+python -m pandora --help
+
+Run the automated test suite:
+
+python -m pytest -q
 
 11. Configuration
 
-Pandora uses YAML configuration to define assessment scope and runtime behavior.
-
-The example configuration is located in configs/example.yml.
+The example configuration is located at configs/example.yml.
 
 Configuration concerns include:
 
-* Authorized targets.
-* Blocked targets.
-* Permitted agents.
-* Forbidden actions.
-* Workspace location.
-* State backend.
+* Authorized targets and blocked targets.
+* Permitted agents and forbidden actions.
+* Workspace location and state backend.
 * Download resources.
-* Active Directory context.
-* Cloud context.
+* Active Directory and cloud context.
 * Plugin declarations.
 
 The exact accepted fields and defaults are defined by the configuration loader and its associated data structures.
 
-Configuration should be reviewed and validated before an assessment begins.
+Review the configuration and confirm its accepted values before beginning an assessment.
 
 12. Operational Workflow
 
@@ -266,25 +279,29 @@ A typical assessment follows this sequence:
 10. Persist assessment state.
 11. Generate and inspect reports.
 
-The workflow is designed to keep authorization, execution, and reporting within a consistent operational lifecycle.
+Authorization, execution, and reporting are intended to remain within a consistent operational lifecycle.
 
-13. CLI Interface
+13. CLI
 
-Pandora provides a command-line operational interface.
+The primary entry point is:
 
-The primary entry point is python -m pandora.
+python -m pandora
 
-The CLI exposes assessment execution, configuration validation, workspace inspection, and help functionality.
+Use the top-level help and command-specific help to inspect the exact supported commands and arguments:
 
-Use python -m pandora --help and the relevant command-specific help output to inspect the exact supported arguments.
+python -m pandora --help
+
+The CLI includes assessment operations and project utilities such as configuration validation and workspace inspection where exposed by the installed version.
+
+The command help is the authoritative reference for the current argument surface.
 
 14. Policy and Authorization
 
-Security automation requires a clear distinction between technical capability and authorization.
+Technical capability is not authorization.
 
-Pandora’s policy engine is intended to ensure that the presence of a target, tool, or plugin does not independently grant permission to operate.
+The presence of a target, tool, or plugin does not independently grant permission to operate.
 
-The authorization model considers:
+The policy model considers:
 
 * Agent permissions.
 * Forbidden actions.
@@ -293,8 +310,6 @@ The authorization model considers:
 * Additional approval requirements where enabled.
 
 Security Invariants
-
-New components should preserve these principles:
 
 1. Scope validation must precede protected target operations.
 2. Agents must not bypass the central policy layer.
@@ -306,15 +321,15 @@ New components should preserve these principles:
 
 15. Phase 3 — Operator Approval
 
-Operator approval introduces an additional human authorization control for operations classified as high risk.
+Operator approval adds a human authorization control for operations classified as high risk.
 
 The intended workflow places an explicit operator decision between policy evaluation and execution.
 
-A robust implementation should bind approval to the specific requested action and target, record the operator’s decision, distinguish approval from denial, and fail closed when required approval infrastructure is unavailable.
+A complete implementation should bind approval to the specific requested action and target, record the operator’s decision, distinguish approval from denial, and fail closed when required approval infrastructure is unavailable.
 
 Operator approval does not replace scope enforcement or forbidden-action controls.
 
-The Phase 3 implementation is maintained as a separate integration until merged and validated against the complete project.
+The workflow remains a separate Phase 3 integration until it has been merged and validated against the complete project.
 
 16. Agent Development
 
@@ -344,41 +359,46 @@ Loadability must never be treated as implicit authorization.
 
 Assessment information should be structured and traceable.
 
-A useful finding model should support identifiers, titles, severity, descriptions, affected targets, evidence, originating agents, timestamps, status, and additional metadata.
+A useful finding record should support identifiers, titles, severity, descriptions, affected targets, evidence, originating agents, timestamps, status, and additional metadata.
 
 Evidence should be relevant, traceable, appropriately stored, and protected against accidental disclosure.
 
-Reports should not expose credentials, session tokens, private keys, or other sensitive information.
+Reports must not expose credentials, session tokens, private keys, or other sensitive information.
 
 19. Testing and Quality Assurance
 
 Pandora uses Pytest for automated testing.
 
-Testing should cover configuration validation, policy decisions, agent behavior, orchestration, workspace handling, downloads, persistence, plugin loading, reporting, and approval workflows.
+Testing should cover:
 
-New features should not be considered complete merely because their source files exist.
+* Configuration validation.
+* Policy decisions.
+* Agent behavior.
+* Orchestration.
+* Workspace handling.
+* Downloads.
+* Persistence.
+* Plugin loading.
+* Reporting.
+* Approval workflows.
+
+A feature is not complete merely because its source files exist.
 
 Completion requires appropriate functional tests, failure-path tests, configuration documentation, and integration verification.
 
 20. Security Considerations
 
-Pandora interacts with security-sensitive environments. Its operational controls are therefore part of the framework’s core architecture.
+Pandora interacts with security-sensitive environments. Its operational controls are part of the framework’s core architecture.
 
-Authorized use: Only assess systems and resources for which explicit authorization exists.
+* Authorized use: Assess only systems and resources for which explicit authorization exists.
+* Credential management: Never commit credentials, API keys, tokens, or private keys.
+* Network boundaries: Declared targets must reflect the actual engagement agreement.
+* External tools: Document and constrain external tool behavior and permissions.
+* Downloaded artifacts: Treat downloaded content as untrusted input.
+* Audit integrity: Protect operational logs and approval records against unauthorized modification.
+* Local storage: Apply appropriate filesystem permissions and retention controls to databases, reports, and workspace artifacts.
 
-Credential management: Never commit credentials, API keys, tokens, or private keys.
-
-Network boundaries: Declared targets must reflect the actual engagement agreement.
-
-External tools: Document and constrain external tool behavior and permissions.
-
-Downloaded artifacts: Treat downloaded content as untrusted input.
-
-Audit integrity: Protect operational logs and approval records against unauthorized modification.
-
-Local storage: Apply appropriate filesystem permissions and retention controls to databases, reports, and workspace artifacts.
-
-Pandora remains under active development. Its current controls are not a certification or substitute for independent security review.
+Pandora remains under active development. Its current controls are not a certification or a substitute for independent security review.
 
 21. Development Roadmap
 
@@ -457,7 +477,7 @@ Before introducing a change:
 7. Update relevant documentation.
 8. Use technically descriptive commit messages.
 
-Pandora does not treat placeholders, mocks, or unverified implementations as completed capabilities.
+Placeholders, mocks, and unverified implementations must not be represented as completed capabilities.
 
 23. Development Workflow
 
@@ -469,13 +489,11 @@ The project prioritizes focused changes, reproducible development, clear impleme
 
 24. Design Philosophy
 
-Pandora is built around a simple engineering principle:
-
 Security automation should be controlled, observable, and extensible.
 
 A framework that can execute operations but cannot explain why they were authorized, how they were executed, or what evidence they produced is operationally incomplete.
 
-The long-term objective is to develop a coherent security assessment platform in which specialized agents operate through a common policy, execution, and evidence model.
+The long-term objective is a coherent security assessment platform in which specialized agents operate through a common policy, execution, and evidence model.
 
 25. Disclaimer
 
@@ -489,6 +507,9 @@ The software is provided for development and research purposes. No guarantee is 
 
 Pandora — Modular Multi-Agent Security Assessment & Orchestration Framework
 
+Repository: https://github.com/parkjin-hyok/pandora
+
+Development status: Active development.
 Repository: https://github.com/parkjin-hyok/pandora
 
 Development Status: Active Development
