@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 
 from ..config import PandoraConfig
+from ..core.workspace import WorkspaceManager
 from ..logging_setup import setup_logging
 from ..policy import PolicyEngine
 from ..state import PandoraState
@@ -9,10 +10,17 @@ from ..state import PandoraState
 class Agent(ABC):
     name: str
 
-    def __init__(self, config: PandoraConfig, policy: PolicyEngine, state: PandoraState):
+    def __init__(
+        self,
+        config: PandoraConfig,
+        policy: PolicyEngine,
+        state: PandoraState,
+        workspace: WorkspaceManager,
+    ):
         self.config = config
         self.policy = policy
         self.state = state
+        self.workspace = workspace
         self.logger = setup_logging(config.runtime.log_dir, config.runtime.verbose)
         self.audit = self.logger.getChild("audit")
 
