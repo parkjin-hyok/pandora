@@ -1,11 +1,18 @@
+from .agents.ad import ActiveDirectoryAgent
 from .agents.base import Agent
+from .agents.cloud import CloudAgent
+from .agents.downloader import DownloaderAgent
 from .agents.recon import ReconAgent
 from .agents.reporting import ReportingAgent
 from .agents.web import WebAgent
 from .config import PandoraConfig
+from .core.plugins import PluginLoader
+from .core.queue import Task, TaskQueue
+from .core.workspace import WorkspaceManager
 from .logging_setup import setup_logging
 from .policy import PolicyEngine
 from .state import PandoraState
+from .storage.sqlite import SQLiteStateBackend
 
 
 class Orchestrator:
@@ -14,19 +21,46 @@ class Orchestrator:
         self.logger = setup_logging(config.runtime.log_dir, config.runtime.verbose)
         self.policy = PolicyEngine(config.scope)
         self.state = PandoraState(engagement=config.engagement)
+        self.workspace = WorkspaceManager(config.runtime.workspace)
+        self.queue = TaskQueue()
+        self.plugins = PluginLoader()
+
         self.agents: list[Agent] = [
-            ReconAgent(config, self.policy, self.state),
-            WebAgent(config, self.policy, self.state),
-            ReportingAgent(config, self.policy, self.state),
+            ReconAgent(config, self.policy, self.state, self.workspace),
+            WebAgent(config, self.policy, self.state, self.workspace),
+            DownloaderAgent(config, self.policy, self.state, self.workspace),
+            ActiveDirectoryAgent(config, self.policy, self.state, self.workspace),
+            CloudAgent(config, self.policy, self.state, self.workspace),
+            ReportingAgent(config, self.policy, self.state, self.workspace),
         ]
 
     def run(self) -> None:
         self.logger.info("[orchestrator] starting engagement=%s", self.config.engagement)
 
+        for plugin in self.config.plugins:
+            try:
+                loaded = self.plugins.load(plugin["module"], plugin["class"])
+                self.logger.info("[orchestrator] loaded plugin=%s", loaded.__class__.__name__)
+            except Exception as exc:
+                self.logger.error("[orchestrator] plugin load failed: %s", exc)
+
         for agent in self.agents:
             decision = self.policy.is_agent_allowed(agent.name)
             if not decision.allowed:
                 self.logger.warning("[orchestrator] skipping agent=%s reason=%s", agent.name, decision.reason)
+                continue
+
+            self.queue.enqueue(Task(name=f"run_{agent.name}", payload={"agent": agent.name}))
+
+        while not self.queue.is_empty():
+            task = self.queue.dequeue()
+            if not task:
+                break
+
+            agent_name = task.payload.get("agent")
+            agent = self._get_agent(agent_name)
+            if not agent:
+                self.logger.warning("[orchestrator] no agent found for %s", agent_name)
                 continue
 
             self.logger.info("[orchestrator] running agent=%s", agent.name)
@@ -35,7 +69,20 @@ class Orchestrator:
             except Exception as exc:
                 self.logger.error("[orchestrator] agent=%s failed: %s", agent.name, exc)
 
-        state_path = f"{self.config.runtime.workspace}/state.json"
-        self.state.save(state_path)
-        self.logger.info("[orchestrator] state saved to %s", state_path)
+        self._save_state()
         self.logger.info("[orchestrator] engagement complete")
+
+    def _get_agent(self, name: str) -> Agent | None:
+        for agent in self.agents:
+            if agent.name == name:
+                return agent
+        return None
+
+    def _save_state(self) -> None:
+        if self.config.runtime.state_backend == "sqlite":
+            backend = SQLiteStateBackend(self.config.runtime.sqlite_path)
+            backend.save(self.state)
+            self.logger.info("[orchestrator] state saved to sqlite backend")
+        else:
+            state_path = self.workspace.save_text("state/state.json", __import__("json").dumps(self.state.to_dict(), indent=2))
+            self.logger.info("[orchestrator] state saved to %s", state_path)
