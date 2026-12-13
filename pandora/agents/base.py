@@ -38,7 +38,14 @@ class Agent(ABC):
             if not target_decision.allowed:
                 raise PermissionError(target_decision.reason)
 
-        self.audit.info("policy_check_passed agent=%s action=%s target=%s", self.name, action_name, target)
+        # Approval is requested only after the agent, action, and target have passed policy.
+        self.policy.require_approval(action_name, target)
+        self.audit.info(
+            "policy_check_passed agent=%s action=%s target=%s",
+            self.name,
+            action_name,
+            target,
+        )
 
     @abstractmethod
     def run(self) -> None:
