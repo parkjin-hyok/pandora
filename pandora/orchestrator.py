@@ -6,11 +6,13 @@ from .agents.recon import ReconAgent
 from .agents.reporting import ReportingAgent
 from .agents.web import WebAgent
 from .config import PandoraConfig
+from .core.approvals import ApprovalManager
 from .core.plugins import PluginLoader
 from .core.queue import Task, TaskQueue
 from .core.workspace import WorkspaceManager
 from .logging_setup import setup_logging
 from .policy import PolicyEngine
+from pathlib import Path
 from .state import PandoraState
 from .storage.sqlite import SQLiteStateBackend
 
@@ -19,9 +21,11 @@ class Orchestrator:
     def __init__(self, config: PandoraConfig):
         self.config = config
         self.logger = setup_logging(config.runtime.log_dir, config.runtime.verbose)
-        self.policy = PolicyEngine(config.scope)
-        self.state = PandoraState(engagement=config.engagement)
         self.workspace = WorkspaceManager(config.runtime.workspace)
+        approval_path = Path(config.runtime.log_dir) / "approvals.jsonl"
+        self.approvals = ApprovalManager(approval_path)
+        self.policy = PolicyEngine(config.scope, approval_manager=self.approvals)
+        self.state = PandoraState(engagement=config.engagement)
         self.queue = TaskQueue()
         self.plugins = PluginLoader()
 
@@ -49,25 +53,26 @@ class Orchestrator:
             if not decision.allowed:
                 self.logger.warning("[orchestrator] skipping agent=%s reason=%s", agent.name, decision.reason)
                 continue
-
             self.queue.enqueue(Task(name=f"run_{agent.name}", payload={"agent": agent.name}))
 
         while not self.queue.is_empty():
             task = self.queue.dequeue()
-            if not task:
+            if task is None:
                 break
-
             agent_name = task.payload.get("agent")
             agent = self._get_agent(agent_name)
-            if not agent:
+            if agent is None:
                 self.logger.warning("[orchestrator] no agent found for %s", agent_name)
                 continue
-
             self.logger.info("[orchestrator] running agent=%s", agent.name)
             try:
                 agent.run()
+            except PermissionError as exc:
+                self.logger.warning("[orchestrator] agent=%s blocked: %s", agent.name, exc)
+                self.state.add_note(f"Approval/policy blocked {agent.name}: {exc}")
             except Exception as exc:
-                self.logger.error("[orchestrator] agent=%s failed: %s", agent.name, exc)
+                self.logger.exception("[orchestrator] agent=%s failed: %s", agent.name, exc)
+                self.state.add_note(f"Agent {agent.name} failed: {exc}")
 
         self._save_state()
         self.logger.info("[orchestrator] engagement complete")
@@ -84,5 +89,9 @@ class Orchestrator:
             backend.save(self.state)
             self.logger.info("[orchestrator] state saved to sqlite backend")
         else:
-            state_path = self.workspace.save_text("state/state.json", __import__("json").dumps(self.state.to_dict(), indent=2))
+            import json
+            state_path = self.workspace.save_text(
+                "state/state.json",
+                json.dumps(self.state.to_dict(), indent=2),
+            )
             self.logger.info("[orchestrator] state saved to %s", state_path)
