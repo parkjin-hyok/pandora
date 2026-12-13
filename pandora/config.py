@@ -18,6 +18,14 @@ class RuntimeConfig:
     workspace: str = "workspace"
     log_dir: str = "logs"
     verbose: bool = False
+    state_backend: str = "json"
+    sqlite_path: str = "workspace/pandora.db"
+
+
+@dataclass
+class DownloadConfig:
+    enabled: bool = True
+    destination: str = "downloads"
 
 
 @dataclass
@@ -25,6 +33,8 @@ class PandoraConfig:
     engagement: str
     scope: ScopeConfig
     runtime: RuntimeConfig = field(default_factory=RuntimeConfig)
+    downloads: DownloadConfig = field(default_factory=DownloadConfig)
+    plugins: list[dict[str, str]] = field(default_factory=list)
     raw: dict[str, Any] = field(default_factory=dict)
 
 
@@ -39,6 +49,7 @@ def load_config(path: str) -> PandoraConfig:
 
     scope_data = data.get("scope", {}) or {}
     runtime_data = data.get("runtime", {}) or {}
+    download_data = data.get("downloads", {}) or {}
 
     scope = ScopeConfig(
         allowed_targets=list(scope_data.get("allowed_targets", [])),
@@ -51,11 +62,22 @@ def load_config(path: str) -> PandoraConfig:
         workspace=str(runtime_data.get("workspace", "workspace")),
         log_dir=str(runtime_data.get("log_dir", "logs")),
         verbose=bool(runtime_data.get("verbose", False)),
+        state_backend=str(runtime_data.get("state_backend", "json")),
+        sqlite_path=str(runtime_data.get("sqlite_path", "workspace/pandora.db")),
     )
+
+    downloads = DownloadConfig(
+        enabled=bool(download_data.get("enabled", True)),
+        destination=str(download_data.get("destination", "downloads")),
+    )
+
+    plugins = data.get("plugins", []) or []
 
     return PandoraConfig(
         engagement=str(data.get("engagement", "unnamed-engagement")),
         scope=scope,
         runtime=runtime,
+        downloads=downloads,
+        plugins=plugins,
         raw=data,
     )
