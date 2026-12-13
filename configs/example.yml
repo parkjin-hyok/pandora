@@ -1,4 +1,4 @@
-engagement: "pandora-phase2-assessment"
+engagement: "pandora-phase3-assessment"
 
 scope:
   allowed_targets:
@@ -17,6 +17,14 @@ scope:
   forbidden_actions:
     - "exploit"
     - "bruteforce"
+  # Actions listed here require an exact interactive confirmation.
+  # Keep forbidden_actions separate: forbidden actions can never be approved.
+  high_risk_actions:
+    - "scan_target"
+    - "web_probe"
+    - "download_file"
+    - "ad_domain_review"
+    - "cloud_provider_review"
 
 runtime:
   workspace: "workspace"
@@ -28,16 +36,12 @@ runtime:
 downloads:
   enabled: true
   destination: "downloads"
-  urls:
-    - "https://example.com/"
+  urls: []
 
 ad:
-  domains:
-    - "example.local"
+  domains: []
 
 cloud:
-  providers:
-    - "aws"
-    - "azure"
+  providers: []
 
 plugins: []
