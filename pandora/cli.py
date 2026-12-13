@@ -4,6 +4,7 @@ import sys
 from rich.console import Console
 
 from .config import load_config
+from .core.workspace import WorkspaceManager
 from .orchestrator import Orchestrator
 
 
@@ -22,6 +23,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     validate_parser = subparsers.add_parser("validate", help="Validate config and policy")
     validate_parser.add_argument("--config", required=True, help="Path to YAML config")
+
+    workspace_parser = subparsers.add_parser("workspace", help="Inspect workspace files")
+    workspace_parser.add_argument("--config", required=True, help="Path to YAML config")
+    workspace_parser.add_argument("--subdirectory", default="", help="Optional workspace subdirectory")
 
     return parser
 
@@ -49,6 +54,19 @@ def cmd_validate(args: argparse.Namespace) -> int:
         return 1
 
 
+def cmd_workspace(args: argparse.Namespace) -> int:
+    try:
+        config = load_config(args.config)
+        workspace = WorkspaceManager(config.runtime.workspace)
+        files = workspace.list_files(args.subdirectory)
+        for file in files:
+            console.print(file)
+        return 0
+    except Exception as exc:
+        console.print(f"[red]Workspace inspection failed:[/red] {exc}")
+        return 1
+
+
 def main() -> None:
     parser = build_parser()
     args = parser.parse_args()
@@ -57,6 +75,8 @@ def main() -> None:
         sys.exit(cmd_run(args))
     elif args.command == "validate":
         sys.exit(cmd_validate(args))
+    elif args.command == "workspace":
+        sys.exit(cmd_workspace(args))
     else:
         parser.print_help()
         sys.exit(1)
