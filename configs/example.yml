@@ -1,0 +1,21 @@
+engagement: "pandora-mvp-assessment"
+
+scope:
+  allowed_targets:
+    - "127.0.0.1"
+    - "localhost"
+    - "http://localhost"
+  blocked_targets:
+    - "192.168.0.0/16"
+  allowed_agents:
+    - "recon"
+    - "web"
+    - "reporting"
+  forbidden_actions:
+    - "exploit"
+    - "bruteforce"
+
+runtime:
+  workspace: "workspace"
+  log_dir: "logs"
+  verbose: true
