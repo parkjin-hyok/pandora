@@ -12,22 +12,33 @@ class PolicyDecision:
 
 
 class PolicyEngine:
-    def __init__(self, scope: ScopeConfig):
+    def __init__(self, scope: ScopeConfig, approval_manager=None):
         self.scope = scope
+        self.approval_manager = approval_manager
+
+    def set_approval_manager(self, approval_manager) -> None:
+        self.approval_manager = approval_manager
 
     def is_agent_allowed(self, agent_name: str) -> PolicyDecision:
         if not self.scope.allowed_agents:
             return PolicyDecision(True, "No agent allowlist defined")
-
         if agent_name in self.scope.allowed_agents:
             return PolicyDecision(True, "Agent explicitly allowed")
-
         return PolicyDecision(False, f"Agent '{agent_name}' is not in allowed_agents")
 
     def is_action_allowed(self, action_name: str) -> PolicyDecision:
         if action_name in self.scope.forbidden_actions:
             return PolicyDecision(False, f"Action '{action_name}' is forbidden by policy")
         return PolicyDecision(True, "Action not forbidden")
+
+    def require_approval(self, action_name: str, target: str | None = None) -> None:
+        if action_name not in self.scope.high_risk_actions:
+            return
+        if self.approval_manager is None:
+            raise PermissionError(
+                f"Action '{action_name}' is high-risk but no approval manager is configured"
+            )
+        self.approval_manager.request(action_name, target)
 
     def is_target_allowed(self, target: str) -> PolicyDecision:
         normalized = self._normalize_target(target)
@@ -54,17 +65,13 @@ class PolicyEngine:
 
     def _matches(self, target: str, scope_entry: str) -> bool:
         entry = scope_entry.strip()
-
         if entry == "*":
             return True
-
         if target == entry:
             return True
-
         if entry.startswith("*."):
             suffix = entry[1:]
             return target.endswith(suffix)
-
         try:
             if "/" in entry:
                 network = ip_network(entry, strict=False)
@@ -72,5 +79,4 @@ class PolicyEngine:
                 return addr in network
         except ValueError:
             pass
-
         return False
