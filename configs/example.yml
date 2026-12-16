@@ -17,8 +17,6 @@ scope:
   forbidden_actions:
     - "exploit"
     - "bruteforce"
-  # Actions listed here require an exact interactive confirmation.
-  # Keep forbidden_actions separate: forbidden actions can never be approved.
   high_risk_actions:
     - "scan_target"
     - "web_probe"
@@ -43,5 +41,10 @@ ad:
 
 cloud:
   providers: []
+
+approvals:
+  mode: "interactive"
+  operator_name: null
+  prompt_timeout_seconds: null
 
 plugins: []
