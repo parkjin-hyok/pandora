@@ -1,6 +1,7 @@
 import unittest
 
 from pandora.config import ScopeConfig
+from pandora.exceptions import PolicyViolation
 from pandora.policy import PolicyEngine
 
 
