@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from .agents.ad import ActiveDirectoryAgent
 from .agents.base import Agent
 from .agents.cloud import CloudAgent
@@ -10,9 +12,9 @@ from .core.approvals import ApprovalManager
 from .core.plugins import PluginLoader
 from .core.queue import Task, TaskQueue
 from .core.workspace import WorkspaceManager
+from .exceptions import AgentExecutionError, ApprovalDenied, PolicyViolation
 from .logging_setup import setup_logging
 from .policy import PolicyEngine
-from pathlib import Path
 from .state import PandoraState
 from .storage.sqlite import SQLiteStateBackend
 
@@ -24,7 +26,11 @@ class Orchestrator:
         self.workspace = WorkspaceManager(config.runtime.workspace)
         approval_path = Path(config.runtime.log_dir) / "approvals.jsonl"
         self.approvals = ApprovalManager(approval_path)
-        self.policy = PolicyEngine(config.scope, approval_manager=self.approvals)
+        self.policy = PolicyEngine(
+            config.scope,
+            approval_manager=self.approvals,
+            approval_config=config.approvals,
+        )
         self.state = PandoraState(engagement=config.engagement)
         self.queue = TaskQueue()
         self.plugins = PluginLoader()
@@ -59,17 +65,22 @@ class Orchestrator:
             task = self.queue.dequeue()
             if task is None:
                 break
+
             agent_name = task.payload.get("agent")
             agent = self._get_agent(agent_name)
             if agent is None:
                 self.logger.warning("[orchestrator] no agent found for %s", agent_name)
                 continue
+
             self.logger.info("[orchestrator] running agent=%s", agent.name)
             try:
                 agent.run()
-            except PermissionError as exc:
-                self.logger.warning("[orchestrator] agent=%s blocked: %s", agent.name, exc)
-                self.state.add_note(f"Approval/policy blocked {agent.name}: {exc}")
+            except PolicyViolation as exc:
+                self.logger.warning("[orchestrator] agent=%s policy blocked: %s", agent.name, exc)
+                self.state.add_note(f"Policy blocked {agent.name}: {exc}")
+            except ApprovalDenied as exc:
+                self.logger.warning("[orchestrator] agent=%s approval denied: %s", agent.name, exc)
+                self.state.add_note(f"Approval denied for {agent.name}: {exc}")
             except Exception as exc:
                 self.logger.exception("[orchestrator] agent=%s failed: %s", agent.name, exc)
                 self.state.add_note(f"Agent {agent.name} failed: {exc}")
