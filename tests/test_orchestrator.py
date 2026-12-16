@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from pandora.config import DownloadConfig, PandoraConfig, RuntimeConfig, ScopeConfig
+from pandora.config import ApprovalConfig, DownloadConfig, PandoraConfig, RuntimeConfig, ScopeConfig
 from pandora.orchestrator import Orchestrator
 
 
@@ -21,6 +21,7 @@ class OrchestratorTests(unittest.TestCase):
                     state_backend="json",
                 ),
                 downloads=DownloadConfig(enabled=False),
+                approvals=ApprovalConfig(mode="interactive"),
             )
 
             orchestrator = Orchestrator(config)
