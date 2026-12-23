@@ -1,4 +1,4 @@
-engagement: "pandora-phase3-assessment"
+engagement: "pandora-phase4-skills"
 
 scope:
   allowed_targets:
@@ -18,11 +18,21 @@ scope:
     - "exploit"
     - "bruteforce"
   high_risk_actions:
+    # Agent-level actions
     - "scan_target"
     - "web_probe"
     - "download_file"
     - "ad_domain_review"
     - "cloud_provider_review"
+    # Skill-level actions
+    - "skill_port_scan"
+    - "skill_service_enum"
+    - "skill_dir_bruteforce"
+    - "skill_ad_enum"
+    - "skill_kerberoast"
+    - "skill_bloodhound_collect"
+    - "skill_smb_enum"
+    - "skill_ldap_enum"
 
 runtime:
   workspace: "workspace"
