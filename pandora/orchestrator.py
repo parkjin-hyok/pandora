@@ -12,9 +12,15 @@ from .core.approvals import ApprovalManager
 from .core.plugins import PluginLoader
 from .core.queue import Task, TaskQueue
 from .core.workspace import WorkspaceManager
-from .exceptions import AgentExecutionError, ApprovalDenied, PolicyViolation
+from .exceptions import ApprovalDenied, PolicyViolation
 from .logging_setup import setup_logging
 from .policy import PolicyEngine
+from .skills.ad import AdEnumSkill, BloodhoundCollectSkill, KerberoastSkill
+from .skills.cloud import IamEnumSkill, S3AuditSkill
+from .skills.network import LdapEnumSkill, SmbEnumSkill
+from .skills.recon import DnsEnumSkill, PortScanSkill, ServiceEnumSkill
+from .skills.registry import SkillRegistry
+from .skills.web import DirBruteforceSkill, HttpProbeSkill, SslAnalyzeSkill
 from .state import PandoraState
 from .storage.sqlite import SQLiteStateBackend
 
@@ -34,18 +40,39 @@ class Orchestrator:
         self.state = PandoraState(engagement=config.engagement)
         self.queue = TaskQueue()
         self.plugins = PluginLoader()
+        self.skill_registry = SkillRegistry()
+        self._register_default_skills()
 
         self.agents: list[Agent] = [
-            ReconAgent(config, self.policy, self.state, self.workspace),
-            WebAgent(config, self.policy, self.state, self.workspace),
-            DownloaderAgent(config, self.policy, self.state, self.workspace),
-            ActiveDirectoryAgent(config, self.policy, self.state, self.workspace),
-            CloudAgent(config, self.policy, self.state, self.workspace),
-            ReportingAgent(config, self.policy, self.state, self.workspace),
+            ReconAgent(config, self.policy, self.state, self.workspace, self.skill_registry),
+            WebAgent(config, self.policy, self.state, self.workspace, self.skill_registry),
+            DownloaderAgent(config, self.policy, self.state, self.workspace, self.skill_registry),
+            ActiveDirectoryAgent(config, self.policy, self.state, self.workspace, self.skill_registry),
+            CloudAgent(config, self.policy, self.state, self.workspace, self.skill_registry),
+            ReportingAgent(config, self.policy, self.state, self.workspace, self.skill_registry),
         ]
+
+    def _register_default_skills(self) -> None:
+        for skill_class in [
+            PortScanSkill,
+            ServiceEnumSkill,
+            DnsEnumSkill,
+            HttpProbeSkill,
+            DirBruteforceSkill,
+            SslAnalyzeSkill,
+            AdEnumSkill,
+            KerberoastSkill,
+            BloodhoundCollectSkill,
+            SmbEnumSkill,
+            LdapEnumSkill,
+            IamEnumSkill,
+            S3AuditSkill,
+        ]:
+            self.skill_registry.register(skill_class)
 
     def run(self) -> None:
         self.logger.info("[orchestrator] starting engagement=%s", self.config.engagement)
+        self.logger.info("[orchestrator] registered skills=%s", self.skill_registry.list_skills())
 
         for plugin in self.config.plugins:
             try:
