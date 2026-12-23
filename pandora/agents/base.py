@@ -5,6 +5,8 @@ from ..core.workspace import WorkspaceManager
 from ..exceptions import ApprovalDenied, PolicyViolation
 from ..logging_setup import setup_logging
 from ..policy import PolicyEngine
+from ..skills.base import SkillContext
+from ..skills.registry import SkillRegistry
 from ..state import PandoraState
 
 
@@ -17,13 +19,52 @@ class Agent(ABC):
         policy: PolicyEngine,
         state: PandoraState,
         workspace: WorkspaceManager,
+        skill_registry: SkillRegistry | None = None,
     ):
         self.config = config
         self.policy = policy
         self.state = state
         self.workspace = workspace
+        self.skill_registry = skill_registry or SkillRegistry()
         self.logger = setup_logging(config.runtime.log_dir, config.runtime.verbose)
         self.audit = self.logger.getChild("audit")
+
+    def build_skill_context(self) -> SkillContext:
+        return SkillContext(
+            engagement=self.config.engagement,
+            agent=self.name,
+            workspace=self.workspace,
+            policy=self.policy,
+            state=self.state,
+            config=self.config,
+        )
+
+    def run_skill(
+        self,
+        skill_name: str,
+        target: str,
+        **kwargs,
+    ):
+        skill = self.skill_registry.create(skill_name)
+        if skill is None:
+            raise ValueError(f"Skill '{skill_name}' not found in registry")
+
+        context = self.build_skill_context()
+        result = skill.execute(target, context, **kwargs)
+
+        # Record findings from skill into state
+        for finding_data in result.findings:
+            from ..state import Finding
+            self.state.add_finding(Finding(
+                title=f"[{self.name}:{skill_name}] {finding_data.get('type', 'finding')}",
+                severity=finding_data.get("severity", "info"),
+                target=target,
+                description=finding_data.get("type", "Skill finding"),
+                evidence=finding_data,
+                remediation=finding_data.get("remediation", "Review and validate."),
+            ))
+
+        return result
 
     def enforce_policy(
         self,
