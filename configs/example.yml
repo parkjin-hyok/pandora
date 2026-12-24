@@ -1,10 +1,14 @@
 engagement: "pandora-phase4-skills"
 
 scope:
-  allowed_targets:
-    - "127.0.0.1"
-    - "localhost"
-    - "http://localhost"
+  allowed_agents:
+    - "recon"
+    - "web"
+    - "downloader"
+    - "ad"
+    - "cloud"
+    - "graph"
+    - "reporting"
   blocked_targets:
     - "192.168.0.0/16"
   allowed_agents:
