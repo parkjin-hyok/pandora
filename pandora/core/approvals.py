@@ -10,6 +10,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from ..exceptions import ApprovalDenied
+
 
 class ApprovalManager:
     """Interactive, fail-closed approval gate with append-only JSONL audit records."""
@@ -48,7 +50,7 @@ class ApprovalManager:
                 reason="denied_non_interactive",
                 challenge=challenge,
             )
-            raise PermissionError(
+            raise ApprovalDenied(
                 f"Action '{action}' requires operator approval, but stdin is not interactive"
             )
 
@@ -76,7 +78,7 @@ class ApprovalManager:
                 reason="denied_no_operator_response",
                 challenge=challenge,
             )
-            raise PermissionError(f"Operator approval denied for action '{action}'") from None
+            raise ApprovalDenied(f"Operator approval denied for action '{action}'") from None
 
         approved = response == challenge
         self._record(
@@ -91,7 +93,7 @@ class ApprovalManager:
             challenge=challenge,
         )
         if not approved:
-            raise PermissionError(f"Operator approval denied for action '{action}'")
+            raise ApprovalDenied(f"Operator approval denied for action '{action}'")
 
     def _record(
         self,
