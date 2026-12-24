@@ -292,6 +292,25 @@ class EntityExtractor:
             )
             entities.append(bucket_node)
 
+        # s3_public_policy / s3_no_public_access_block carry a single
+        # "bucket" string rather than a "buckets" list - without this, both
+        # of the actual S3 vulnerability findings produce no graph node.
+        bucket = data.get("bucket")
+        if bucket:
+            ftype = data.get("type", "")
+            bucket_node = self._make_node(
+                EntityType.BUCKET,
+                bucket,
+                {
+                    "name": bucket,
+                    "public_policy": ftype == "s3_public_policy",
+                    "no_public_access_block": ftype == "s3_no_public_access_block",
+                    "severity": data.get("severity", ""),
+                },
+                agent, skill,
+            )
+            entities.append(bucket_node)
+
         return entities
 
     def clear_cache(self):
