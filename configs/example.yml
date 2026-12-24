@@ -11,13 +11,6 @@ scope:
     - "reporting"
   blocked_targets:
     - "192.168.0.0/16"
-  allowed_agents:
-    - "recon"
-    - "web"
-    - "downloader"
-    - "ad"
-    - "cloud"
-    - "reporting"
   forbidden_actions:
     - "exploit"
     - "bruteforce"
