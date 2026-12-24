@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from .extractor import EntityExtractor
-from .models import EdgeType, Graph, GraphEdge, GraphNode
+from .models import EdgeType, EntityType, Graph, GraphEdge, GraphNode
+
+_TITLE_SOURCE_RE = re.compile(r"^\[(?P<agent>[^:\]]+):(?P<skill>[^\]]+)\]")
 
 
 class GraphBuilder:
@@ -18,9 +21,8 @@ class GraphBuilder:
         self.extractor.clear_cache()
 
         for finding in state.findings:
-            evidence = finding.evidence or {}
-            agent = finding.evidence.get("_agent", "") if isinstance(finding.evidence, dict) else ""
-            skill = finding.evidence.get("_skill", "") if isinstance(finding.evidence, dict) else ""
+            evidence = finding.evidence if isinstance(finding.evidence, dict) else {}
+            agent, skill = self._parse_source(finding.title)
 
             entities = self.extractor.extract_from_finding(
                 evidence,
@@ -37,7 +39,7 @@ class GraphBuilder:
         # Add state targets as host nodes
         for target in state.targets:
             node = self.extractor._make_node(
-                entity_type=__import__("pandora.graph.models", fromlist=["EntityType"]).EntityType.HOST,
+                entity_type=EntityType.HOST,
                 label=target,
                 properties={"address": target, "source": "scope"},
                 agent="orchestrator",
@@ -49,6 +51,15 @@ class GraphBuilder:
         self._add_implicit_edges()
 
         return self.graph
+
+    def _parse_source(self, title: str) -> tuple[str, str]:
+        # Finding.title is formatted by Agent.run_skill as "[agent:skill] ...";
+        # finding.evidence never carries "_agent"/"_skill" keys, so parsing
+        # the title is the only place the real source names are available.
+        match = _TITLE_SOURCE_RE.match(title or "")
+        if not match:
+            return "unknown", "unknown"
+        return match.group("agent"), match.group("skill")
 
     def _link_entities(
         self,
@@ -115,12 +126,8 @@ class GraphBuilder:
     def _add_implicit_edges(self) -> None:
         """Add derived edges based on node properties and relationships."""
         # Find SMB/LDAP services and link them to their hosts
-        services = self.graph.nodes_by_type(
-            __import__("pandora.graph.models", fromlist=["EntityType"]).EntityType.SERVICE
-        )
-        hosts = self.graph.nodes_by_type(
-            __import__("pandora.graph.models", fromlist=["EntityType"]).EntityType.HOST
-        )
+        services = self.graph.nodes_by_type(EntityType.SERVICE)
+        hosts = self.graph.nodes_by_type(EntityType.HOST)
 
         host_map = {h.properties.get("address", ""): h for h in hosts}
 
