@@ -108,6 +108,14 @@ class IntentStore:
         conn.close()
 
     def create(self, intent: Intent) -> Intent:
+        """Insert a new intent.
+
+        Raises sqlite3.IntegrityError if intent.id already exists (ids are
+        derived deterministically by the planner, so a caller that cannot
+        guarantee uniqueness - e.g. across a hash-truncation collision -
+        should catch this rather than let it propagate as an unhandled
+        crash of the calling agent).
+        """
         conn = self._conn()
         conn.execute("""
             INSERT INTO intents VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
@@ -188,20 +196,46 @@ class IntentStore:
             ).fetchone()
             return self._row_to_intent(updated_row)
 
-    def settle(self, intent_id: str, state: IntentState, result: dict | None = None, error: str = "") -> bool:
-        """Settle an intent to a terminal state."""
+    def settle(
+        self,
+        intent_id: str,
+        state: IntentState,
+        result: dict | None = None,
+        error: str = "",
+        attempt_count: int | None = None,
+    ) -> bool:
+        """Settle an intent to a terminal state.
+
+        attempt_count, when given, is persisted alongside the terminal
+        state - callers (e.g. Worker) increment it in-memory on failure
+        and must pass it here, or the count resets to whatever was last
+        written every time the intent is reloaded from the store.
+        """
         conn = self._conn()
         with conn:
-            cursor = conn.execute("""
-                UPDATE intents SET state=?, result=?, error=?, completed_at=?, updated_at=?
-                WHERE id=? AND state='running'
-            """, (
-                state.value,
-                json.dumps(result or {}),
-                error,
-                time.time(), time.time(),
-                intent_id,
-            ))
+            if attempt_count is not None:
+                cursor = conn.execute("""
+                    UPDATE intents SET state=?, result=?, error=?, completed_at=?, updated_at=?, attempt_count=?
+                    WHERE id=? AND state='running'
+                """, (
+                    state.value,
+                    json.dumps(result or {}),
+                    error,
+                    time.time(), time.time(),
+                    attempt_count,
+                    intent_id,
+                ))
+            else:
+                cursor = conn.execute("""
+                    UPDATE intents SET state=?, result=?, error=?, completed_at=?, updated_at=?
+                    WHERE id=? AND state='running'
+                """, (
+                    state.value,
+                    json.dumps(result or {}),
+                    error,
+                    time.time(), time.time(),
+                    intent_id,
+                ))
             return cursor.rowcount > 0
 
     def frontier(self, task_id: str | None = None, limit: int = 50) -> list[Intent]:
@@ -217,6 +251,14 @@ class IntentStore:
 
         rows = conn.execute(query, params).fetchall()
         return [self._row_to_intent(r) for r in rows]
+
+    def count_for_task(self, task_id: str) -> int:
+        """Total number of intents ever created for a task, any state."""
+        conn = self._conn()
+        row = conn.execute(
+            "SELECT COUNT(*) AS n FROM intents WHERE task_id = ?", (task_id,)
+        ).fetchone()
+        return row["n"] if row else 0
 
     def running_for_task(self, task_id: str) -> list[Intent]:
         conn = self._conn()
