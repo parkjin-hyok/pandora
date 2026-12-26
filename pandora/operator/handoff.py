@@ -78,14 +78,12 @@ class OperatorHandoff:
                 remaining = deadline - time.time()
                 if remaining <= 0:
                     # Timeout
-                    with self._lock:
-                        self._pending.pop(request.id, None)
+                    self._pending.pop(request.id, None)
                     return None
                 self._condition.wait(timeout=min(remaining, 5))
 
             response = self._responses.pop(request.id)
-            with self._lock:
-                self._pending.pop(request.id, None)
+            self._pending.pop(request.id, None)
             request.resolved = True
             request.resolved_at = time.time()
             request.response = response.response
