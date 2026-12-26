@@ -35,9 +35,9 @@ class Worker:
         self._thread: threading.Thread | None = None
         self._stats = {
             "claimed": 0,
-            "completed": 0,
-            "blocked": 0,
-            "exhausted": 0,
+            "done": 0,      # must match IntentState.DONE.value - _loop() indexes
+            "blocked": 0,   # this dict with result_state.value for every terminal
+            "exhausted": 0, # state _execute() can return (done/blocked/exhausted)
             "errors": 0,
         }
 
@@ -82,6 +82,7 @@ class Worker:
                 self.intents.settle(
                     intent.id, result_state,
                     result=result_data, error=error,
+                    attempt_count=intent.attempt_count,
                 )
                 self._stats[result_state.value] += 1
                 self.logger.info(
