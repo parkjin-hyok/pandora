@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import sqlite3
 import time
 from typing import Any
 
@@ -70,7 +71,17 @@ class Planner:
                     )
                     continue
 
-                self.intents.create(intent)
+                try:
+                    self.intents.create(intent)
+                except sqlite3.IntegrityError:
+                    # Same id already exists (e.g. a hash-truncation
+                    # collision on top of the frontier/running check
+                    # above) - treat it as a duplicate instead of
+                    # crashing the planning round.
+                    self.logger.debug(
+                        "[planner] intent id collision, skipping: %s", intent.id
+                    )
+                    continue
                 new_intents.append(intent)
                 self.logger.info(
                     "[planner] created intent: %s (priority=%d)",
@@ -139,9 +150,21 @@ class Planner:
         return intents
 
     def _find_similar(self, intent: Intent) -> Intent | None:
-        """Check if a similar intent already exists."""
-        frontier = self.intents.frontier(intent.task_id, limit=200)
-        for existing in frontier:
+        """Check if a similar intent already exists.
+
+        Must check more than just the open frontier: once a worker claims
+        an intent its state flips to "running" and it drops out of
+        frontier(), so a goal that is still open when the next planning
+        round runs (common - _goal_met() only flips once a matching
+        finding shows up) would otherwise regenerate the same
+        deterministic intent id and crash create() with a sqlite
+        UNIQUE-constraint IntegrityError.
+        """
+        candidates = (
+            self.intents.frontier(intent.task_id, limit=200)
+            + self.intents.running_for_task(intent.task_id)
+        )
+        for existing in candidates:
             if (
                 existing.title == intent.title
                 and existing.metadata.get("skill") == intent.metadata.get("skill")
