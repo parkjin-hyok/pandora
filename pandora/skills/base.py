@@ -50,4 +50,5 @@ class Skill(ABC):
             target,
             agent=self.name,
             engagement=context.engagement,
+            skill_requires_approval=self.requires_approval,
         )
