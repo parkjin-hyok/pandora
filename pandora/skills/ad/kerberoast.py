@@ -26,6 +26,7 @@ class KerberoastSkill(Skill):
             target,
             agent=context.agent,
             engagement=context.engagement,
+            skill_requires_approval=self.requires_approval,
         )
 
         findings = []
