@@ -28,6 +28,7 @@ class BloodhoundCollectSkill(Skill):
             target,
             agent=context.agent,
             engagement=context.engagement,
+            skill_requires_approval=self.requires_approval,
         )
 
         output_dir = context.workspace.exports / "bloodhound"
