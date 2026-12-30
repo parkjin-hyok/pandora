@@ -45,3 +45,9 @@ class IntelligenceManager:
             if self.fallback == "continue_without_ai":
                 return None
             raise
+
+    def _unavailable(self, reason: str) -> IntelligenceResponse | None:
+        self.logger.info(reason)
+        if self.fallback == "continue_without_ai":
+            return None
+        raise IntelligenceError(reason)
