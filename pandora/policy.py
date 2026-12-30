@@ -41,8 +41,17 @@ class PolicyEngine:
         agent: str | None = None,
         engagement: str | None = None,
         command: list[str] | None = None,
+        skill_requires_approval: bool = False,
     ) -> None:
-        if action_name not in self.scope.high_risk_actions:
+        # A skill's own declared risk (its `requires_approval` class
+        # attribute) is independently sufficient to require approval,
+        # not just the engagement's `high_risk_actions` list. Without
+        # this OR, a high-risk skill (e.g. kerberoast, risk=HIGH,
+        # requires_approval=True) would run with no approval gate at
+        # all if an operator's engagement YAML simply omitted its
+        # action name from `high_risk_actions` - fail-open instead of
+        # fail-closed, silently contradicting what the skill declares.
+        if action_name not in self.scope.high_risk_actions and not skill_requires_approval:
             return
 
         if self.approval_config and self.approval_config.mode == "disabled":
