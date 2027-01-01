@@ -50,7 +50,7 @@
 
 ## Overview
 
-**Pandora** is a modular, multi-agent penetration testing framework designed for authorized security assessments, adversary emulation, red team operations, and security research workflows.
+**Pandora** is a modular, multi-agent penetration testing framework engineered for scalable, autonomous security operations, featuring fail closed authorization and policy enforcement, operator controlled approval gates, a pluggable skill registry, graph driven attack-surface intelligence and attack path analysis, a SQLite-backed intent orchestration engine with atomic compare-and-swap (CAS) state transitions, goal decomposition, budget aware planning and execution, structured agent coordination, extensible reconnaissance and exploitation capabilities, and an MCP server interface enabling model agnostic LLM integration and interoperability across supported AI ecosystems.
 
 It is built as a CLI-first orchestration system that coordinates specialized agents, enforces assessment policy, gates high-risk actions behind operator approval, maintains structured operational state, and transforms raw tool output into correlated findings, attack paths, and reports.
 
