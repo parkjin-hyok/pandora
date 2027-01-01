@@ -17,12 +17,8 @@ from .core.workspace import WorkspaceManager
 from .exceptions import ApprovalDenied, PolicyViolation
 from .logging_setup import setup_logging
 from .policy import PolicyEngine
-from .skills.ad import AdEnumSkill, BloodhoundCollectSkill, KerberoastSkill
-from .skills.cloud import IamEnumSkill, S3AuditSkill
-from .skills.network import LdapEnumSkill, SmbEnumSkill
-from .skills.recon import DnsEnumSkill, PortScanSkill, ServiceEnumSkill
+from .skills.defaults import register_default_skills
 from .skills.registry import SkillRegistry
-from .skills.web import DirBruteforceSkill, HttpProbeSkill, SslAnalyzeSkill
 from .state import PandoraState
 from .storage.sqlite import SQLiteStateBackend
 
@@ -57,22 +53,7 @@ class Orchestrator:
         ]
 
     def _register_default_skills(self) -> None:
-        for skill_class in [
-            PortScanSkill,
-            ServiceEnumSkill,
-            DnsEnumSkill,
-            HttpProbeSkill,
-            DirBruteforceSkill,
-            SslAnalyzeSkill,
-            AdEnumSkill,
-            KerberoastSkill,
-            BloodhoundCollectSkill,
-            SmbEnumSkill,
-            LdapEnumSkill,
-            IamEnumSkill,
-            S3AuditSkill,
-        ]:
-            self.skill_registry.register(skill_class)
+        register_default_skills(self.skill_registry)
 
     def run(self) -> None:
         self.logger.info("[orchestrator] starting engagement=%s", self.config.engagement)
