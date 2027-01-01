@@ -1,5 +1,3 @@
-# Pandora
-
 <div align="center">
 
 <img src="https://i.imgur.com/76jz8Fq.png" alt="Pandora logo" width="160"/>
